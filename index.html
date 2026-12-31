@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>hggv File Browser</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --link:#58a6ff; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
+    header { padding:18px 24px; border-bottom:1px solid var(--border); }
+    main { display:grid; grid-template-columns:minmax(220px,320px) 1fr; min-height:calc(100vh - 69px); }
+    aside { border-right:1px solid var(--border); padding:12px; }
+    #preview { padding:16px 24px; overflow:auto; }
+    h1 { margin:0; font-size:20px; }
+    ul { list-style:none; padding:0; margin:8px 0; }
+    li { margin:2px 0; }
+    button { width:100%; text-align:left; border:0; border-radius:6px; background:transparent; color:var(--text); padding:8px 10px; cursor:pointer; }
+    button:hover, button.active { background:var(--border); }
+    a { color:var(--link); }
+    pre { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:16px; overflow:auto; white-space:pre-wrap; }
+    .meta { color:var(--muted); }
+    @media(max-width:700px){ main{grid-template-columns:1fr} aside{border-right:0;border-bottom:1px solid var(--border)} }
+  </style>
+</head>
+<body>
+<header><h1>hggv — File Browser</h1></header>
+<main>
+  <aside><strong>Files</strong><ul id="files"><li class="meta">Loading…</li></ul></aside>
+  <section id="preview"><span class="meta">Select a file.</span></section>
+</main>
+<script>
+const owner='bhshsbjsjhdsh-prog', repo='hggv', branch='main';
+const api=`https://api.github.com/repos/${owner}/${repo}/contents`;
+const raw=`https://raw.githubusercontent.com/${owner}/${repo}/${branch}/`;
+async function load(path='') {
+  const res=await fetch(`${api}/${path}?ref=${branch}`);
+  if(!res.ok) throw new Error(`GitHub API: ${res.status}`);
+  return res.json();
+}
+function escapeHtml(v){const d=document.createElement('div');d.textContent=v;return d.innerHTML}
+async function showFile(item, button) {
+  document.querySelectorAll('button.active').forEach(x=>x.classList.remove('active')); button.classList.add('active');
+  const preview=document.getElementById('preview');
+  preview.innerHTML=`<h2>${escapeHtml(item.name)}</h2><p><a href="${raw}${item.path}" download>Download file</a></p>`;
+  const textExt=/\.(txt|md|json|js|jsx|ts|tsx|html|css|scss|xml|yml|yaml|py|java|c|cpp|h|sh|sql|csv)$/i;
+  if(textExt.test(item.name)) {
+    preview.innerHTML += '<pre>Loading…</pre>';
+    const res=await fetch(`${raw}${item.path}`); const text=await res.text();
+    preview.querySelector('pre').textContent=text;
+  } else preview.innerHTML += '<p class="meta">Binary or archive file. Use the download link.</p>';
+}
+async function render(items, path='') {
+  const ul=document.getElementById('files'); ul.innerHTML='';
+  for(const item of items) {
+    const li=document.createElement('li'); const b=document.createElement('button');
+    b.textContent=(item.type==='dir'?'📁 ':'📄 ')+item.name;
+    b.onclick=async()=>{
+      if(item.type==='dir'){ b.classList.add('active'); ul.innerHTML='<li class="meta">Loading…</li>'; render(await load(item.path),item.path); }
+      else showFile(item,b);
+    };
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+load().then(items=>render(items)).catch(e=>document.getElementById('files').innerHTML=`<li class="meta">${escapeHtml(e.message)}</li>`);
+</script>
+</body>
+</html>
